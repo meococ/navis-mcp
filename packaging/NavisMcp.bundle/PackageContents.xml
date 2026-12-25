@@ -6,7 +6,7 @@
   Name="NavisMcp Local Bridge"
   AppVersion="0.1.0"
   FriendlyVersion="0.1.0"
-  Description="Local MCP bridge for Autodesk Navisworks Manage 2026."
+  Description="Local MCP bridge for Autodesk Navisworks Manage 2026/2027."
   Author="NavisMcp contributors"
   ProductCode="{9E0788D7-5F1B-4D9C-951A-E633C0D45BC9}"
   UpgradeCode="{5F157EB0-1A6B-4623-A4CB-EAEF5072F37C}">
@@ -18,6 +18,15 @@
       AppType="ManagedPlugin"
       Version="0.1.0"
       ModuleName="./Contents/v23/NavisMcp.Plugin.Navis2026.dll"
-      AppDescription="Starts a local named-pipe bridge for MCP tools." />
+      AppDescription="Starts a local named-pipe bridge for MCP tools (Navisworks Manage 2026 / Nw23)." />
+  </Components>
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="NAVMAN" SeriesMin="Nw24" SeriesMax="Nw24" />
+    <ComponentEntry
+      AppName="NavisMcp Local Bridge (2027)"
+      AppType="ManagedPlugin"
+      Version="0.1.0"
+      ModuleName="./Contents/v24/NavisMcp.Plugin.Navis2026.dll"
+      AppDescription="Starts a local named-pipe bridge for MCP tools (Navisworks Manage 2027 / Nw24)." />
   </Components>
 </ApplicationPackage>

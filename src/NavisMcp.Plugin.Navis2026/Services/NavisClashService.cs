@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Autodesk.Navisworks.Api;
@@ -19,7 +20,7 @@ namespace NavisMcp.Plugin.Navis2026.Services
         {
             var testsData = GetTestsData(document);
             var result = new ClashTestListResult();
-            foreach (var test in EnumerateTests(testsData.Tests))
+            foreach (var test in EnumerateTests(GetRootTestsCollection(testsData)))
             {
                 result.Tests.Add(ToTestInfo(test));
             }
@@ -69,11 +70,11 @@ namespace NavisMcp.Plugin.Navis2026.Services
 
             test.SelectionA.Selection.CopyFrom(selectionA);
             test.SelectionB.Selection.CopyFrom(selectionB);
-            testsData.TestsAddCopy(test);
+            AddClashTestCopy(testsData, test);
 
-            var added = EnumerateTests(testsData.Tests)
+            var added = EnumerateTests(GetRootTestsCollection(testsData))
                 .FirstOrDefault(x => x.Guid == test.Guid)
-                ?? EnumerateTests(testsData.Tests).LastOrDefault(x => string.Equals(x.DisplayName, displayName, StringComparison.Ordinal));
+                ?? EnumerateTests(GetRootTestsCollection(testsData)).LastOrDefault(x => string.Equals(x.DisplayName, displayName, StringComparison.Ordinal));
 
             return ToTestInfo(added ?? test);
         }
@@ -204,7 +205,7 @@ namespace NavisMcp.Plugin.Navis2026.Services
 
             if (item == null)
             {
-                item = EnumerateTests(testsData.Tests)
+                item = EnumerateTests(GetRootTestsCollection(testsData))
                     .FirstOrDefault(x => string.Equals(x.DisplayName, testId, StringComparison.OrdinalIgnoreCase));
             }
 
@@ -215,6 +216,71 @@ namespace NavisMcp.Plugin.Navis2026.Services
             }
 
             return test;
+        }
+
+        // Supports both Navisworks 2026 (v23: testsData.Tests / TestsAddCopy(SavedItem))
+        // and Navisworks 2027 (v24: testsData.Value.TestsRoot.Children / TestsAddCopy(GroupItem, SavedItem)).
+        private static SavedItemCollection GetRootTestsCollection(DocumentClashTests testsData)
+        {
+            var testsProp = testsData.GetType().GetProperty("Tests", BindingFlags.Instance | BindingFlags.Public);
+            if (testsProp != null)
+            {
+                var col = testsProp.GetValue(testsData, null) as SavedItemCollection;
+                if (col != null)
+                {
+                    return col;
+                }
+            }
+
+            var root = GetTestsRootGroup(testsData);
+            if (root != null)
+            {
+                return root.Children;
+            }
+
+            throw new BridgeRpcException("not_supported", "Unable to locate Clash Detective test collection on this Navisworks API version.");
+        }
+
+        private static GroupItem GetTestsRootGroup(DocumentClashTests testsData)
+        {
+            var valueProp = testsData.GetType().GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
+            var valObj = valueProp?.GetValue(testsData, null);
+            if (valObj == null)
+            {
+                return null;
+            }
+
+            var rootProp = valObj.GetType().GetProperty("TestsRoot", BindingFlags.Instance | BindingFlags.Public);
+            return rootProp?.GetValue(valObj, null) as GroupItem;
+        }
+
+        private static void AddClashTestCopy(DocumentClashTests testsData, ClashTest test)
+        {
+            var methods = testsData.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public)
+                .Where(m => string.Equals(m.Name, "TestsAddCopy", StringComparison.Ordinal))
+                .ToList();
+
+            var singleArg = methods.FirstOrDefault(m => m.GetParameters().Length == 1);
+            if (singleArg != null)
+            {
+                singleArg.Invoke(testsData, new object[] { test });
+                return;
+            }
+
+            var twoArg = methods.FirstOrDefault(m => m.GetParameters().Length == 2);
+            if (twoArg != null)
+            {
+                var root = GetTestsRootGroup(testsData);
+                if (root == null)
+                {
+                    throw new BridgeRpcException("not_supported", "Clash Detective TestsRoot group is unavailable.");
+                }
+
+                twoArg.Invoke(testsData, new object[] { root, test });
+                return;
+            }
+
+            throw new BridgeRpcException("not_supported", "DocumentClashTests.TestsAddCopy signature is not supported on this Navisworks API version.");
         }
 
         private static ModelItemCollection ResolveClashSelection(Document document, string selectionSpec, string parameterName)
