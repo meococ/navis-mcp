@@ -8,6 +8,8 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <Nullable>annotations</Nullable>
+    <NavisworksInstallDir Condition="'$(NavisworksInstallDir)' == '' And Exists('C:\Program Files\Autodesk\Navisworks Manage 2027\Autodesk.Navisworks.Api.dll')">C:\Program Files\Autodesk\Navisworks Manage 2027</NavisworksInstallDir>
+    <NavisworksInstallDir Condition="'$(NavisworksInstallDir)' == '' And Exists('D:\Navisworks Manage 2027\Autodesk.Navisworks.Api.dll')">D:\Navisworks Manage 2027</NavisworksInstallDir>
     <NavisworksInstallDir Condition="'$(NavisworksInstallDir)' == ''">C:\Program Files\Autodesk\Navisworks Manage 2026</NavisworksInstallDir>
   </PropertyGroup>
   <ItemGroup>

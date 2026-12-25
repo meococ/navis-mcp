@@ -1,14 +1,35 @@
 param(
-    [string]$NavisworksPath = "C:\Program Files\Autodesk\Navisworks Manage 2026",
+    [string]$NavisworksPath = "",
+    [string]$SeriesDir = "",
     [string]$Configuration = "Debug"
 )
 
 $ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($NavisworksPath)) {
+    $candidates = @(
+        "C:\Program Files\Autodesk\Navisworks Manage 2027",
+        "D:\Navisworks Manage 2027",
+        "C:\Program Files\Autodesk\Navisworks Manage 2026"
+    )
+    $NavisworksPath = ($candidates | Where-Object { Test-Path (Join-Path $_ "Autodesk.Navisworks.Api.dll") } | Select-Object -First 1)
+    if ([string]::IsNullOrWhiteSpace($NavisworksPath)) {
+        $NavisworksPath = "C:\Program Files\Autodesk\Navisworks Manage 2026"
+    }
+}
 $root = Split-Path -Parent $PSScriptRoot
 $bundleSource = Join-Path $root "packaging\NavisMcp.bundle"
 $installRoot = Join-Path $env:APPDATA "Autodesk\ApplicationPlugins"
 $bundleTarget = Join-Path $installRoot "NavisMcp.Local.bundle"
-$contentsTarget = Join-Path $bundleTarget "Contents\v23"
+if ([string]::IsNullOrWhiteSpace($SeriesDir)) {
+    $apiDll = Join-Path $NavisworksPath "Autodesk.Navisworks.Api.dll"
+    if (Test-Path $apiDll) {
+        $major = [Reflection.AssemblyName]::GetAssemblyName($apiDll).Version.Major
+        $SeriesDir = "v$major"
+    } else {
+        $SeriesDir = "v24"
+    }
+}
+$contentsTarget = Join-Path $bundleTarget "Contents\$SeriesDir"
 
 & (Join-Path $PSScriptRoot "verify-env.ps1") -NavisworksPath $NavisworksPath
 
